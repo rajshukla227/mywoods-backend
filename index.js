@@ -12,6 +12,7 @@ dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 const express = require("express");
 const mongoose = require("mongoose");
+const cors = require("cors");
 
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
@@ -20,7 +21,16 @@ const MONGO_URI = process.env.MONGO_URI;
 // import the Express library
 const app = express();              // create an app
 
+app.use(cors()); // Enable CORS for all routes
 app.use(express.json()); // <-- parses JSON request bodies into req.body
+
+// Health check endpoints
+app.get("/api", (req, res) => {
+  res.send("Backend is Working");
+});
+app.get("/", (req, res) => {
+  res.send("Backend is Working");
+});
 // example 1
 app.post("/api/echo", (req, res) => {
   res.json({ youSent: req.body });
@@ -56,11 +66,35 @@ app.use("/api/auth", authRoutes); // NEW: /api/auth/register, /login, /me
 // __________ for routes in API __________
 
 
+// Helper: Seed default admin user if not exists
+const seedAdmin = async () => {
+  try {
+    const User = require("./model/user");
+    const adminEmail = "admin@gmail.com";
+    const existingAdmin = await User.findOne({ email: adminEmail });
+    if (!existingAdmin) {
+      await User.create({
+        name: "Admin User",
+        email: adminEmail,
+        password: "123456",
+        role: "admin"
+      });
+      console.log("Default admin user created successfully (admin@gmail.com / 123456)");
+    } else {
+      console.log("Default admin user already exists");
+    }
+  } catch (error) {
+    console.error("Error seeding default admin user:", error.message);
+  }
+};
+
+
 // Connect to MongoDB first; only start the server if it succeeds.
 mongoose
   .connect(MONGO_URI)
-  .then(() => {
+  .then(async () => {
     console.log("Connected to MongoDB");
+    await seedAdmin();
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   })
   .catch((err) => {
